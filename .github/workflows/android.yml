@@ -34,7 +34,7 @@ jobs:
           javac --release 8 -classpath "$JAR" -d out/classes app/src/main/java/com/haerin/bouncearena/MainActivity.java
           jar cf out/classes.jar -C out/classes .
           "$BT/d8" --min-api 23 --lib "$JAR" --output out/dex out/classes.jar
-          "$BT/aapt2" link -I "$JAR" --manifest out/AndroidManifest.xml --min-sdk-version 23 --target-sdk-version 34 --version-code 17 --version-name 0.17 -A app/src/main/assets -o out/unsigned.apk
+          "$BT/aapt2" link -I "$JAR" --manifest out/AndroidManifest.xml --min-sdk-version 23 --target-sdk-version 34 --version-code 18 --version-name 0.18 -A app/src/main/assets -o out/unsigned.apk
           (cd out/dex && zip -q -0 ../unsigned.apk classes.dex)
           "$BT/zipalign" -f 4 out/unsigned.apk out/aligned.apk
       - name: Sign and verify APK
@@ -51,11 +51,11 @@ jobs:
           trap 'rm -f "$KEY"' EXIT
           printf '%s' "$BA_KEYSTORE_B64" | base64 --decode > "$KEY"
           BT="$ANDROID_HOME/build-tools/35.0.0"
-          "$BT/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias bouncearena --ks-pass env:BA_KEYSTORE_PASSWORD --key-pass env:BA_KEYSTORE_PASSWORD --out BounceArena-v0.17.apk out/aligned.apk
-          "$BT/apksigner" verify --verbose BounceArena-v0.17.apk
-          "$BT/aapt2" dump badging BounceArena-v0.17.apk
+          "$BT/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias bouncearena --ks-pass env:BA_KEYSTORE_PASSWORD --key-pass env:BA_KEYSTORE_PASSWORD --out BounceArena-v0.18.apk out/aligned.apk
+          "$BT/apksigner" verify --verbose BounceArena-v0.18.apk
+          "$BT/aapt2" dump badging BounceArena-v0.18.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BounceArena-v0.17
-          path: BounceArena-v0.17.apk
+          name: BounceArena-v0.18
+          path: BounceArena-v0.18.apk
           if-no-files-found: error
