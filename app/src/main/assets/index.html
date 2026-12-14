@@ -54,7 +54,7 @@ const floors=[{x:0,y:F,w:W},{x:95,y:330,w:335},{x:670,y:330,w:335},{x:405,y:178,
 const skills={a1:{dmg:12,energyGain:5,wind:.075,total:.25,cd:.40,kb:380,lock:.18,stun:0,stop:.048,shake:3,color:'#65d8ff',range:110},a2:{dmg:25,energyGain:10,wind:.40,dash:.20,total:.72,cd:5,maxCharges:2,kb:420,lock:.22,stun:.50,shieldStunMultiplier:2,stop:.075,shake:7,color:'#ba85ff',range:113.3,dashSpeed:760},ult:{cost:10,cd:2,drain:10,regen:2.5,reduction:.30,color:'#ffd168'}};
 const gunSkills={a1:{dmg:5,energyGain:3,wind:.045,total:.16,cd:.38,kb:200,lock:.08,stun:0,stop:.018,shake:1.5,color:'#f8db9b',speed:1050,range:400,recoil:130,recoilTime:.08},a2:{dmg:16,energyGain:10,wind:.25,total:.43,cd:3.5,kb:460,lock:.18,stun:0,slow:.30,slowDuration:.50,stop:.055,shake:5,color:'#ffbd83',range:360,recoil:480,recoilTime:.18},ult:{dmg:40,energyGain:0,wind:.50,total:.80,cd:1.10,kb:780,lock:.32,stun:.7,stop:.09,shake:9,color:'#fff1bb',speed:2000,range:W+150,recoil:580,recoilTime:.20,cost:70}};
 const kit=o=>o.kind==='gunner'?gunSkills:skills, fighterName=k=>k==='gunner'?'거너':'기사';
-let phase='home',paused=false,chosen=false,selectedKind='warrior',aiKind='warrior',countEnd=0,countNum=0,p,b,shots=[],fx=[],particles=[],texts=[],clock=0,stop=0,shake=0,flash=0,go=0,combo=0,comboTime=0,winner='',endDelay=0,aiTimer=0;
+let phase='home',paused=false,chosen=false,selectedKind='warrior',aiKind='warrior',countEnd=0,countNum=0,p,b,shots=[],fx=[],particles=[],texts=[],clock=0,stop=0,shake=0,flash=0,go=0,combo=0,comboTime=0,winner='',endDelay=0,aiTimer=0,aiMove=0;
 const fingers=new Map(),keyboard=new Set(),edges=new Set(),buffer=new Map(),btns=[...document.querySelectorAll('[data-key]')];
 const joyKeys=new Set();let joyId=null;const pad=$('pad'),stick=$('stick');const down=k=>keyboard.has(k)||joyKeys.has(k)||[...fingers.values()].includes(k);function refresh(){for(const e of btns)e.classList.toggle('active',down(e.dataset.key))}
 function neutralJoy(){joyId=null;joyKeys.clear();stick.style.transform='translate(-50%,-50%)';pad.classList.remove('engaged','joy-up','joy-down')}
@@ -92,7 +92,7 @@ const bind={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',z:
 function fighter(x,face,col,kind='warrior'){return{kind,dashCharges:kind==='warrior'?skills.a2.maxCharges:0,recoil:0,recoilTime:0,gunHand:0,x,y:F,vx:0,vy:0,face,col,hp:250,energy:65,shield:false,ground:0,drop:0,stun:0,stunMax:0,slow:0,slowTime:0,lock:0,kb:0,flash:0,land:0,cast:null,cd:{a1:0,a2:0,ult:0},coyote:.12,jumpBuffer:0,dropBuffer:0,fastFall:0}}
 const weaponIcons={warrior:['M7 25 24 8l1-3-4 1L5 23m4-5 5 5M4 28l5-5M4 13c4-6 11-9 18-8','M5 16h22l-6-5m6 5-6 5M7 11h9M3 21h13','M16 3 27 7v9c0 6-6 11-11 13C11 27 5 22 5 16V7zM16 9v13M10 15h12'],gunner:['M4 7h21v6H14l-3 7H6l2-7H4zM17 18h11v5h-6l-2 5h-4l2-5h-1z','M3 12h26v5H16l-6 7H4l5-7H3zM16 9h10','M3 15h26v4H14l-5 6H4l4-6H3zM13 11h10v4H13z']};
 function updateKitUI(){const gun=p.kind==='gunner';$('playerName').textContent=fighterName(p.kind);$('botName').textContent='AI '+fighterName(b.kind);for(const [i,k] of ['a1','a2','ult'].entries()){const e=$(k),label=(gun?['쌍권총','샷건','스나이퍼']:['베기','찌르기','방패'])[i];e.setAttribute('aria-label',label);e.querySelector?.('.skillname')&&(e.querySelector('.skillname').textContent=label);e.querySelector?.('svg path')?.setAttribute('d',weaponIcons[p.kind][i]);}}
-function reset(){p=fighter(280,1,selectedKind==='gunner'?'#65a995':'#55a9fa',selectedKind);b=fighter(820,-1,'#e57386',aiKind);updateKitUI();shots=[];fx=[];particles=[];texts=[];clock=0;stop=0;shake=0;flash=0;go=0;combo=0;comboTime=0;winner='';endDelay=0;aiTimer=.3;clear()}
+function reset(){p=fighter(280,1,selectedKind==='gunner'?'#65a995':'#55a9fa',selectedKind);b=fighter(820,-1,'#e57386',aiKind);updateKitUI();shots=[];fx=[];particles=[];texts=[];clock=0;stop=0;shake=0;flash=0;go=0;combo=0;comboTime=0;winner='';endDelay=0;aiTimer=.3;aiMove=0;clear()}
 const combatUI=['hud','pad','skills','pauseBtn','note','rotate'];function showPhase(next){phase=next;paused=false;$('pausePanel').hidden=true;$('resultPanel').hidden=true;clear();const arena=next==='countdown'||next==='battle';for(const id of combatUI)$(id).hidden=!arena;$('menu').hidden=arena;$('homeScreen').hidden=next!=='home';$('selectScreen').hidden=next!=='select';$('countdown').hidden=next!=='countdown';$('pauseBtn').disabled=next!=='battle'}
 function selectScreen(){chosen=false;for(const id of ['fighterWarrior','fighterGunner'])$(id).setAttribute('aria-pressed','false');$('startBtn').disabled=true;$('selectionNote').textContent='캐릭터를 선택하세요.';showPhase('select')}
 function startCountdown(){if(!chosen)return;initAudio();reset();showPhase('countdown');countEnd=performance.now()+3000;countNum=3;$('countNumber').textContent='3';sound('count',.5)}
@@ -115,10 +115,11 @@ function botThink(dt){
  const o=b,t=p,dx=t.x-o.x,dy=t.y-o.y,d=Math.abs(dx),dir=Math.sign(dx)||o.face,gun=o.kind==='gunner',enemyGun=t.kind==='gunner',level=Math.abs(dy),ready=!locked(o)&&!o.cast;
  if(locked(o))return 0;
  if(o.cast){if(o.cast.k==='ult'||!gun&&o.cast.k==='a2')return 0;if(gun)return o.cast.k==='a1'&&!o.cast.done?0:o.cast.k==='a2'?-o.cast.face:0;return d>55?dir:0}
+ aiTimer-=dt;if(aiTimer>0)return aiMove;aiTimer=.18+Math.random()*.16;
  const threatShot=shots.some(q=>q.owner===t&&q.life>0&&Math.abs(q.y-(o.y-R))<R*.9&&(o.x-q.x)*q.vx>0&&Math.abs(o.x-q.x)/Math.abs(q.vx)<.24);
  const meleeThreat=!enemyGun&&t.cast&&!t.cast.done&&level<75&&dx*t.cast.face<0&&d<(t.cast.k==='a2'?260:135);
  const sniperThreat=enemyGun&&t.cast?.k==='ult'&&!t.cast.done&&level<70&&dx*t.cast.face<0;
- const threat=threatShot||meleeThreat||sniperThreat;
+ const visibleThreat=threatShot||meleeThreat||sniperThreat,threat=visibleThreat&&Math.random()<.65;
  let move=gun?(d>310?dir:d<(enemyGun?145:190)?-dir:0):d>72?dir:0;
  // Navigate one-way platforms rather than repeatedly jumping beneath the wrong ledge.
  if(level>75){
@@ -128,25 +129,25 @@ function botThink(dt){
    else move=dir;
   }else{move=d>50?dir:0;if(o.ground>0||o.ground<0&&o.vy>=0)drop(o)}
  }
- aiTimer-=dt;if(aiTimer>0)return move;aiTimer=.10+Math.random()*.09;
+ aiMove=move;
  o.face=dir;
  if(gun){
   // Escape corners by crossing over the opponent, and dodge visible windups.
   const corner=o.x<100&&dir>0||o.x>W-100&&dir<0;
-  if((threat&&d>100||!enemyGun&&d<160&&corner)&&jump(o))return corner?dir:move;
+  if((threat&&d>100||!enemyGun&&d<160&&corner&&Math.random()<.8)&&jump(o)){aiMove=corner?dir:move;return aiMove;}
   if(level>65)return move;
   const closing=(t.vx-o.vx)*dir< -60;
   const predicted=d+(t.vx-o.vx)*dir*.25;
-  if(o.cd.a2<=0&&d>0&&d<225&&predicted<255){startAttack(o,'a2');return 0}
-  if(o.energy>=70&&o.cd.ult<=0&&d>245&&level<26&&Math.abs(t.vy)<90&&(!closing||d>420)&&!threat&&!(t.shield&&t.face===-dir)){startAttack(o,'ult');return 0}
-  if(o.cd.a1<=0&&d<gunSkills.a1.range+20&&level<35){startAttack(o,'a1');return 0}
+  if(o.cd.a2<=0&&d>0&&d<225&&predicted<255&&Math.random()<.8){startAttack(o,'a2');aiMove=0;return 0}
+  if(o.energy>=70&&o.cd.ult<=0&&d>245&&level<26&&Math.abs(t.vy)<90&&(!closing||d>420)&&!visibleThreat&&!(t.shield&&t.face===-dir)&&Math.random()<.75){startAttack(o,'ult');aiMove=0;return 0}
+  if(o.cd.a1<=0&&d<gunSkills.a1.range+20&&level<35){startAttack(o,'a1');aiMove=0;return 0}
   return move;
  }
  const dashReady=o.dashCharges>0&&level<40&&d>65&&d<220;
  // Guard only for a visible threat or a committed shield-thrust, then recharge.
- if(o.shield&&!threat&&!dashReady)toggleShield(o);
- if(!o.shield&&o.cd.ult<=0&&o.energy>=skills.ult.cost+5&&(threat||dashReady&&o.energy>=20)){toggleShield(o)}
- if(dashReady&&startAttack(o,'a2'))return 0;
+ if(o.shield&&!visibleThreat&&!dashReady)toggleShield(o);
+ if(!o.shield&&o.cd.ult<=0&&o.energy>=skills.ult.cost+5&&(threat||dashReady&&o.energy>=20&&Math.random()<.6)){toggleShield(o)}
+ if(dashReady&&Math.random()<.75&&startAttack(o,'a2')){aiMove=0;return 0}
  if(level<55&&d<=skills.a1.range-5&&o.cd.a1<=0&&startAttack(o,'a1'))return d>55?dir:0;
  return move;
 }
