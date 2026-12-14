@@ -110,8 +110,48 @@ const focusing=o=>o.kind==='gunner'&&o.cast?.k==='ult'&&!o.cast.done;
 function physics(o,dt,move){const was=o.ground;let target=locked(o)?0:move*330;const thrust=o.kind==='warrior'&&o.cast?.k==='a2'&&!locked(o)?o.cast:null;if(focusing(o))target=0;else if(thrust)target=thrust.t>=skills.a2.wind&&thrust.t<skills.a2.wind+skills.a2.dash?thrust.face*skills.a2.dashSpeed:0;else if(o.cast&&o.cast.k!=='a1')target*=o.kind==='gunner'?.65:.25;if(!locked(o)&&move&&(!o.cast||(o.cast.k==='a1'&&!o.cast.done))){o.face=Math.sign(move);if(o.cast)o.cast.face=o.face;}o.vx=thrust?target:approach(o.vx,target,(move?2450:2900)*dt);const prev=o.y;o.vy+=1450*dt;o.x=clamp(o.x+(o.lock?o.kb:o.stun?0:o.vx+o.recoil)*dt,R,W-R);o.y+=o.vy*dt;o.ground=-1;if(o.vy>=0)for(let i=floors.length-1;i>=0;i--){const f=floors[i];if(i&&o.drop>0)continue;if(o.x+R*.58>f.x&&o.x-R*.58<f.x+f.w&&prev<=f.y+.8&&o.y>=f.y){o.y=f.y;if(was<0&&o.vy>160){o.land=.11;burst(o.x,o.y-3,'#87a2b5',6,105)}o.vy=0;o.ground=i;o.coyote=.085;break}}if(o.y>F){o.y=F;o.vy=0;o.ground=0;o.coyote=.085}}
 function jump(o){if(!locked(o)&&!focusing(o)&&o.cast?.k!=='a2'&&(o.ground>=0||o.coyote>0)){o.vy=-790;o.ground=-1;o.coyote=0;o.jumpBuffer=0;return true}return false}function drop(o){if(locked(o)||focusing(o)||o.cast?.k==='a2')return;if(o.ground>0){o.drop=.27;o.y+=4;o.ground=-1;o.coyote=0;o.vy=130}else if(o.ground<0)o.vy=Math.max(o.vy,630)}
 function drainShield(o,dt){if(o.shield){o.energy=Math.max(0,o.energy-skills.ult.drain*dt);if(o.energy<1e-8){o.energy=0;o.shield=false}}else{o.energy=Math.min(100,o.energy+skills.ult.regen*dt);if(o.energy>100-1e-8)o.energy=100}}
+// Tactical opponent: only uses current arena state, not player controls.
+function botThink(dt){
+ const o=b,t=p,dx=t.x-o.x,dy=t.y-o.y,d=Math.abs(dx),dir=Math.sign(dx)||o.face,gun=o.kind==='gunner',enemyGun=t.kind==='gunner',level=Math.abs(dy),ready=!locked(o)&&!o.cast;
+ if(locked(o))return 0;
+ if(o.cast){if(o.cast.k==='ult'||!gun&&o.cast.k==='a2')return 0;if(gun)return o.cast.k==='a1'&&!o.cast.done?0:o.cast.k==='a2'?-o.cast.face:0;return d>55?dir:0}
+ const threatShot=shots.some(q=>q.owner===t&&q.life>0&&Math.abs(q.y-(o.y-R))<R*.9&&(o.x-q.x)*q.vx>0&&Math.abs(o.x-q.x)/Math.abs(q.vx)<.24);
+ const meleeThreat=!enemyGun&&t.cast&&!t.cast.done&&level<75&&dx*t.cast.face<0&&d<(t.cast.k==='a2'?260:135);
+ const sniperThreat=enemyGun&&t.cast?.k==='ult'&&!t.cast.done&&level<70&&dx*t.cast.face<0;
+ const threat=threatShot||meleeThreat||sniperThreat;
+ let move=gun?(d>310?dir:d<(enemyGun?145:190)?-dir:0):d>72?dir:0;
+ // Navigate one-way platforms rather than repeatedly jumping beneath the wrong ledge.
+ if(level>75){
+  if(dy<0){
+   let next=floors.filter(f=>o.y-f.y>65&&o.y-f.y<205).sort((a,c)=>Math.abs(clamp(t.x,a.x+28,a.x+a.w-28)-o.x)-Math.abs(clamp(t.x,c.x+28,c.x+c.w-28)-o.x))[0];
+   if(next){const landing=clamp(t.x,next.x+35,next.x+next.w-35);move=Math.abs(landing-o.x)>20?Math.sign(landing-o.x):0;if(o.ground>=0&&Math.abs(landing-o.x)<155)jump(o)}
+   else move=dir;
+  }else{move=d>50?dir:0;if(o.ground>0||o.ground<0&&o.vy>=0)drop(o)}
+ }
+ aiTimer-=dt;if(aiTimer>0)return move;aiTimer=.10+Math.random()*.09;
+ o.face=dir;
+ if(gun){
+  // Escape corners by crossing over the opponent, and dodge visible windups.
+  const corner=o.x<100&&dir>0||o.x>W-100&&dir<0;
+  if((threat&&d>100||!enemyGun&&d<160&&corner)&&jump(o))return corner?dir:move;
+  if(level>65)return move;
+  const closing=(t.vx-o.vx)*dir< -60;
+  const predicted=d+(t.vx-o.vx)*dir*.25;
+  if(o.cd.a2<=0&&d>0&&d<225&&predicted<255){startAttack(o,'a2');return 0}
+  if(o.energy>=70&&o.cd.ult<=0&&d>245&&level<26&&Math.abs(t.vy)<90&&(!closing||d>420)&&!threat&&!(t.shield&&t.face===-dir)){startAttack(o,'ult');return 0}
+  if(o.cd.a1<=0&&d<gunSkills.a1.range+20&&level<35){startAttack(o,'a1');return 0}
+  return move;
+ }
+ const dashReady=o.dashCharges>0&&level<40&&d>65&&d<220;
+ // Guard only for a visible threat or a committed shield-thrust, then recharge.
+ if(o.shield&&!threat&&!dashReady)toggleShield(o);
+ if(!o.shield&&o.energy>=8&&(threat||dashReady&&o.energy>=20)){toggleShield(o)}
+ if(dashReady&&startAttack(o,'a2'))return 0;
+ if(level<55&&d<=skills.a1.range-5&&o.cd.a1<=0&&startAttack(o,'a1'))return d>55?dir:0;
+ return move;
+}
 function step(dt){clock+=dt;if(!winner){drainShield(p,dt);drainShield(b,dt)}shake=approach(shake,0,dt*38);flash=Math.max(0,flash-dt);go=Math.max(0,go-dt);for(const k of ['a1','a2','ult'])if(edges.has(k))buffer.set(k,clock+.25);if(edges.has('up'))p.jumpBuffer=.12;if(edges.has('down'))drop(p);edges.clear();if(stop>0){stop=Math.max(0,stop-dt);return}if(winner){endDelay=Math.max(0,endDelay-dt);visualStep(dt);return}status(p,dt);status(b,dt);comboTime=Math.max(0,comboTime-dt);if(!comboTime)combo=0;if(p.jumpBuffer>0)jump(p);if(down('down')&&p.ground<0&&!locked(p)&&!focusing(p)&&p.cast?.k!=='a2')p.vy=Math.max(p.vy,630);let pm=Number(down('right'))-Number(down('left'));if(pm&&!locked(p)&&(!p.cast||(p.cast.k==='a1'&&!p.cast.done))){p.face=pm;if(p.cast)p.cast.face=pm;}if(buffer.has('ult')){if(buffer.get('ult')>=clock)startAttack(p,'ult');buffer.delete('ult')}for(const k of ['a2','a1']){if((down(k)||buffer.get(k)>=clock)&&startAttack(p,k)){buffer.delete(k);break}}for(const [k,v] of buffer)if(v<clock)buffer.delete(k);
-const dx=p.x-b.x,dy=p.y-b.y;let bm=b.kind==='gunner'?(Math.abs(dx)<155?-Math.sign(dx):Math.abs(dx)>320?Math.sign(dx):0):Math.abs(dx)>85?Math.sign(dx):0;if(!locked(b)){if(!b.cast)b.face=Math.sign(dx)||b.face;aiTimer-=dt;if(aiTimer<=0){aiTimer=.14+Math.random()*.18;if(dy<-85&&Math.abs(dx)<365)jump(b);else if(dy>110&&b.ground>0)drop(b);else if(b.kind==='gunner'){if(Math.abs(dy)<R*.8){if(b.energy>=70&&Math.random()<.25)startAttack(b,'ult');else if(Math.abs(dx)<230&&b.cd.a2<=0)startAttack(b,'a2');else if(Math.abs(dx)<gunSkills.a1.range)startAttack(b,'a1')}}else if(b.shield&&(Math.abs(dx)>160||Math.random()<.055)){toggleShield(b)}else if(Math.abs(dx)<105&&Math.abs(dy)<60){if(!b.shield&&b.energy>=30&&Math.random()<.16)toggleShield(b);else startAttack(b,'a1')}else if(Math.abs(dy)<45&&Math.abs(dx)<185&&Math.random()<.35)startAttack(b,'a2')}}physics(p,dt,pm);physics(b,dt,bm*.67);castStep(p,b,dt);castStep(b,p,dt);stepShots(dt);visualStep(dt);if(p.hp<=0||b.hp<=0){winner=p.hp<=0&&b.hp<=0?'무승부':p.hp<=0?'패배':'승리';endDelay=.45;p.shield=false;b.shield=false;clear()}}
+const bm=botThink(dt);physics(p,dt,pm);physics(b,dt,bm*.92);castStep(p,b,dt);castStep(b,p,dt);stepShots(dt);visualStep(dt);if(p.hp<=0||b.hp<=0){winner=p.hp<=0&&b.hp<=0?'무승부':p.hp<=0?'패배':'승리';endDelay=.45;p.shield=false;b.shield=false;clear()}}
 function stepShots(dt){for(const s of shots){if(s.life<=0)continue;const t=s.owner===p?b:p,old=s.x,dist=Math.min(Math.abs(s.vx)*dt,s.remaining);s.trail.push({x:old,y:s.y});if(s.trail.length>8)s.trail.shift();s.x+=Math.sign(s.vx)*dist;s.remaining-=dist;s.life-=dt;const lo=Math.min(old,s.x),hi=Math.max(old,s.x),dy=t.y-R-s.y,half=Math.abs(dy)<R?Math.sqrt(R*R-dy*dy):0;if(t.hp>0&&half>0&&lo<=t.x+half&&hi>=t.x-half){hit(s.owner,t,s.k,Math.sign(s.vx),t.x-Math.sign(s.vx)*half,s.y);s.life=0}if(s.remaining<=0||s.x<-5||s.x>W+5)s.life=0}shots=shots.filter(s=>s.life>0)}
 function visualStep(dt){for(const f of fx)f.life-=dt;fx=fx.filter(f=>f.life>0);for(const a of particles){a.x+=a.vx*dt;a.y+=a.vy*dt;a.vx*=Math.exp(-dt*4);a.vy+=dt*300;a.life-=dt}particles=particles.filter(a=>a.life>0);for(const t of texts){t.life-=dt;t.y-=dt*67}texts=texts.filter(t=>t.life>0)}
 function line(x1,y1,x2,y2,c,w){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
