@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: bounce-arena-multiplayer
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm --prefix multiplayer install --omit=dev && npm --prefix multiplayer test
+    startCommand: npm --prefix multiplayer start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
