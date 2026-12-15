@@ -13,7 +13,7 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle state) {
  super.onCreate(state); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); immersive();
  game=new WebView(this); game.setBackgroundColor(0xff101827); game.setOverScrollMode(View.OVER_SCROLL_NEVER); game.setHorizontalScrollBarEnabled(false); game.setVerticalScrollBarEnabled(false); game.setHapticFeedbackEnabled(true);
- WebSettings s=game.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setSupportZoom(false); s.setBuiltInZoomControls(false); s.setDisplayZoomControls(false); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setBlockNetworkLoads(true);
+ WebSettings s=game.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setSupportZoom(false); s.setBuiltInZoomControls(false); s.setDisplayZoomControls(false); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setBlockNetworkLoads(false);
  game.setWebViewClient(new WebViewClient(){
  @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
  @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return true;}
